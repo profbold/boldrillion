@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BOLDRILLION</title>
+<meta name="claude:search" content="BOLDRILLION, gioco a quiz a squadre con un gamberetto come stemma, da proiettare sulla lavagna interattiva, in stile tabellone di un quiz televisivo: otto materie per quattro valori di punteggio. La squadra di turno sceglie una tessera e risponde da sola con risposta multipla, tastierino numerico o quadrato di Punnett, con schemi disegnati e correzione automatica; se sbaglia, le altre squadre si prenotano con tempo ridotto. Ripasso per la terza media su lavoro, leve, moto, energia, Mendel, Keplero, monomi, superfici dei solidi, più videogiochi, cultura generale e indovinelli di logica.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiz televisivo, energico ma leggibile dal fondo dell'aula
+   IDEA: il tabellone a premi di un game show, con la postazione di risposta
+   PICTURE: il tabellone 8×4; in gioco, lo schema disegnato accanto alla pulsantiera
+   COLOUR/TYPE: antracite, otto colori di materia, corallo come accento; Barlow Condensed per valori e punteggi
+   LAYOUT: barra titolo, tabellone, squadre; domanda a schermo pieno con schema a destra */
+:root{color-scheme:light dark;--bg:light-dark(#ebe8e1,#121419);--panel:light-dark(#fff,#1d2027);--ink:light-dark(#15171c,#f4f2ec);--mute:light-dark(#585c66,#9ba1ac);--line:light-dark(#d4d0c6,#2c3039);--acc:#ff5a3c;--ok:#22b872}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:8px 16px;background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.big{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:800;line-height:1}
+.scroll{overflow-x:auto}
+.pri{background:var(--ink);color:var(--bg);box-shadow:none;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:18px max(3vw,16px) 10px}
+.brand{display:flex;align-items:center;gap:12px}.crest{width:clamp(48px,5vw,66px);height:auto;flex:none}
+.top h1{margin:0;font-size:clamp(34px,4.4vw,56px);letter-spacing:.02em}.top h1 span{color:var(--acc)}
+.top p{margin:0;color:var(--mute);flex:1 1 260px}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+<header class="top">
+  <div class="brand"><svg class="crest" viewBox="0 0 100 110" aria-hidden="true"><path d="M50 4 L92 16 V56 C92 82 72 98 50 106 C28 98 8 82 8 56 V16Z" fill="#ffc61f" stroke="#15171c" stroke-width="4"/><path d="M50 13 L84 23 V56 C84 77 68 90 50 97 C32 90 16 77 16 56 V23Z" fill="#15171c"/><path d="M75 33 C84 21 88 15 93 8 M72 30 C76 18 74 11 68 5" stroke="#ff8a6a" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M38 74 l-6 8 M44 78 l-4 9 M34 66 l-8 5 M33 57 l-9 2" stroke="#ff8a6a" stroke-width="2.5" stroke-linecap="round"/><path d="M64 36 C42 30 26 46 31 64 C34 77 47 83 57 77" stroke="#ff5a3c" stroke-width="17" fill="none" stroke-linecap="round"/><path d="M60 35 C42 31 28 46 32 63 C35 75 46 80 55 76" stroke="#ff9a7a" stroke-width="10" fill="none" stroke-dasharray="7 4"/><path d="M57 77 L70 70 L66 80 L74 86 L60 84Z" fill="#ff5a3c" stroke="#15171c" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="68" cy="37" rx="11" ry="8.5" transform="rotate(-20 68 37)" fill="#ff5a3c"/><circle cx="71" cy="34" r="3" fill="#fff"/><circle cx="71.6" cy="34" r="1.6" fill="#15171c"/></svg><h1 class="big">BOLDRILL<span>I</span>ON</h1></div>
+  <p>La squadra di turno sceglie e risponde. Se sbaglia, le altre si prenotano con metà del tempo.</p>
+  <div class="tools"><button id="undo">Annulla ultima</button><button id="fs">Schermo intero</button><button id="newg">Nuova partita</button></div>
+</header>
+
+<style>
+.wrap{padding:6px max(3vw,16px) 12px}
+#board{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;min-width:1040px}
+.col{display:grid;gap:8px;grid-template-rows:auto repeat(4,1fr)}
+.cat{background:var(--c);color:#15171c;border-radius:10px;padding:10px 6px;text-align:center;font:800 clamp(15px,1.35vw,21px)/1.05 "Barlow Condensed",sans-serif;height:88px;display:grid;place-items:center;text-wrap:balance}
+.tile{height:clamp(66px,12.5vh,128px);background:var(--panel);box-shadow:inset 0 0 0 2px var(--line),inset 0 -6px 0 var(--c);font:800 clamp(28px,3.1vw,56px)/1 "Barlow Condensed",sans-serif;transition:transform .15s}
+.tile:not(.used):hover{transform:translateY(-3px);box-shadow:inset 0 0 0 2px var(--c),inset 0 -6px 0 var(--c)}
+.tile.used{opacity:.45;font:600 15px/1.2 Barlow,sans-serif;cursor:default;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;box-shadow:inset 0 0 0 1px var(--line)}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+#teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;padding:6px max(3vw,16px) 28px}
+.team{position:relative;background:var(--panel);border-radius:14px;padding:12px 14px 10px;box-shadow:inset 0 0 0 1px var(--line),inset 6px 0 0 var(--t)}
+.team.on{box-shadow:inset 0 0 0 3px var(--t),inset 6px 0 0 var(--t)}
+.tn{font-weight:700;padding-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:70px}
+.ts{font:800 clamp(38px,4vw,58px)/1 "Barlow Condensed",sans-serif;padding-left:6px}
+.adj{display:flex;gap:6px;margin-top:6px}.adj button{min-height:36px;padding:4px 10px;font-size:14px;color:var(--mute)}
+.turn{position:absolute;top:10px;right:12px;background:var(--t);color:#111;font-size:13px;font-weight:700;border-radius:20px;padding:2px 10px}
+</style>
+<main class="wrap scroll"><div id="board"></div></main>
+<section id="teams" aria-label="Punteggi delle squadre"></section>
+
+<style>
+.ov{position:fixed;inset:0;z-index:10;background:var(--bg);display:none;overflow:auto}
+.ov.show{display:flex}
+.q{margin:auto;width:min(1320px,100%);padding:clamp(16px,2.4vw,36px) max(3vw,16px);display:flex;flex-direction:column;gap:clamp(12px,2vh,22px)}
+.qh{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.chip{background:var(--c);color:#15171c;border-radius:10px;padding:6px 16px;font-size:clamp(22px,2.2vw,32px)}
+.dbl{background:var(--acc);color:#fff;border-radius:10px;padding:6px 14px;font-size:clamp(20px,2vw,28px);animation:pop .6s ease-out}
+@keyframes pop{0%{transform:scale(.4)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+#who{font-size:clamp(18px,1.6vw,24px);display:flex;align-items:center;gap:8px}
+.wd{width:18px;height:18px;border-radius:50%}
+.tw{margin-left:auto;display:flex;align-items:center;gap:10px}
+#timer{--p:100%;width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--acc) var(--p),var(--line) 0)}
+#timer .in{width:66px;height:66px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-size:34px}
+#timer.out .in{color:var(--acc)}.tw.off{display:none}
+.qg{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(16px,2.6vw,40px);align-items:start}
+.qg.nofig{grid-template-columns:minmax(0,1fr)}
+@media(max-width:860px){.qg{grid-template-columns:minmax(0,1fr)}}
+.ql{display:flex;flex-direction:column;gap:16px}
+.qt{font-size:clamp(24px,2.5vw,40px);line-height:1.2;font-weight:500;margin:0;text-wrap:pretty}
+.fig{background:var(--panel);border-radius:16px;padding:14px;box-shadow:inset 0 0 0 1px var(--line);color:var(--ink)}
+.fig svg{display:block;width:100%;height:auto}
+.fig .s{stroke:currentColor;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.fig .t{stroke-width:2}.fig .d{stroke-dasharray:7 7}
+.fig .a{fill:var(--c);stroke:currentColor;stroke-width:2.5}
+.fig .a2{fill:color-mix(in srgb,var(--c) 45%,var(--panel));stroke:currentColor;stroke-width:2.5}
+.fig .g{stroke:var(--c);stroke-width:5;fill:none;stroke-linecap:round}
+.fig text{fill:currentColor;font:600 18px Barlow,sans-serif}.fig .L{font:800 30px "Barlow Condensed",sans-serif}
+</style>
+<style>
+.mc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:600px){.mc{grid-template-columns:minmax(0,1fr)}}
+.o{display:flex;align-items:center;gap:12px;text-align:left;font-size:clamp(19px,1.8vw,28px);font-weight:500;padding:12px 14px;min-height:64px;box-shadow:inset 0 0 0 2px var(--line)}
+.o .k{flex:none;width:38px;height:38px;border-radius:8px;display:grid;place-items:center;background:var(--c);color:#15171c;font:800 24px "Barlow Condensed",sans-serif}
+.o.sel{box-shadow:inset 0 0 0 4px var(--c)}
+.o.x{opacity:.35;text-decoration:line-through}
+.o.r{background:var(--ok);color:#06190f;box-shadow:none;opacity:1}
+.o:disabled{cursor:default}
+.num{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.disp{min-width:240px;flex:1 1 240px;max-width:420px;background:var(--panel);border-radius:12px;box-shadow:inset 0 0 0 3px var(--c);padding:10px 16px;font:800 clamp(40px,4vw,60px)/1.1 "Barlow Condensed",sans-serif;display:flex;justify-content:space-between;gap:12px;white-space:nowrap}
+.disp .u{color:var(--mute);font-weight:600}
+.disp.r{box-shadow:none;background:var(--ok);color:#06190f}.disp.r .u{color:#06190f}
+.pad{display:grid;grid-template-columns:repeat(4,64px);gap:8px}
+.pad button{min-height:58px;font:800 28px "Barlow Condensed",sans-serif;padding:0}
+.pad .z{grid-column:span 2}
+.pun{display:grid;grid-template-columns:70px repeat(2,minmax(90px,140px));gap:8px;font:800 34px "Barlow Condensed",sans-serif;text-align:center}
+.pun .h{display:grid;place-items:center;color:var(--mute)}
+.pun button{min-height:84px;font:inherit;box-shadow:inset 0 0 0 3px var(--c)}
+.pun button.r{background:var(--ok);color:#06190f;box-shadow:none}
+.fb{margin:0;font-size:clamp(20px,2vw,30px);font-weight:700;min-height:1.3em}
+.fb.ok{color:var(--ok)}.fb.ko{color:var(--acc)}.fb.w{color:var(--mute)}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.acts .pri{font-size:20px;padding:10px 28px}
+#book[hidden],.fig[hidden]{display:none}
+#book{background:var(--panel);border-radius:14px;padding:14px;box-shadow:inset 0 0 0 2px var(--acc);display:flex;flex-direction:column;gap:10px}
+#book p{margin:0;font-weight:700;font-size:20px}
+#bookb{display:flex;flex-wrap:wrap;gap:10px}
+#bookb .tb{background:var(--t);color:#111;box-shadow:none;font-weight:700;font-size:20px;padding:10px 22px}
+.hint{align-self:flex-start;background:var(--panel);border-radius:10px;padding:8px 14px;font-size:clamp(17px,1.5vw,22px);box-shadow:inset 0 0 0 2px var(--c)}.hint[hidden]{display:none}.hint::before{content:'Formula utile';display:block;font-size:13px;font-weight:700;color:var(--mute)}.hint b{font-size:1.25em}
+.sol{display:none;background:var(--panel);border-radius:14px;padding:14px 18px;font-size:clamp(19px,1.8vw,26px);line-height:1.35;box-shadow:inset 6px 0 0 var(--c)}
+.sol.show{display:block}.sol b{color:var(--acc)}
+</style>
+<div class="ov" id="qov" role="dialog" aria-modal="true" aria-label="Domanda">
+  <div class="q">
+    <div class="qh"><span class="chip big" id="qchip"></span><span class="dbl big" id="qdbl" hidden>Doppia posta ×2</span><span id="who"></span>
+      <div class="tw" id="tw"><button id="tbtn">Pausa</button><div id="timer"><div class="in big" id="tnum">60</div></div></div></div>
+    <div class="qg" id="qg">
+      <div class="ql">
+        <p class="qt" id="qtext"></p>
+        <div class="hint" id="hint" hidden></div>
+        <div id="ans"></div>
+        <p class="fb" id="fb" aria-live="polite"></p>
+        <div id="book" hidden><p>Chi si prenota? Tempo dimezzato</p><div id="bookb"></div></div>
+        <div class="sol" id="qsol"></div>
+        <div class="acts"><button class="pri" id="conf">Conferma risposta</button><button class="pri" id="back" hidden>Torna al tabellone</button><button id="abort">Annulla domanda</button></div>
+      </div>
+      <div class="fig" id="fig"></div>
+    </div>
+  </div>
+</div>
+
+<style>
+.box{margin:auto;width:min(720px,100%);padding:clamp(20px,4vw,44px) 20px;display:flex;flex-direction:column;gap:18px}
+.box h2{margin:0;font-size:clamp(34px,4.4vw,52px)}
+.box p{margin:0;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row b{width:100%;font-size:15px;color:var(--mute);font-weight:600}
+.opt[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}
+#names{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+#names label{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:10px;padding:6px 10px;box-shadow:inset 0 0 0 1px var(--line)}
+#names input{flex:1;font:16px Barlow,sans-serif;border:0;background:none;color:var(--ink);min-height:36px;outline:none}
+.check{display:flex;gap:10px;align-items:center}.check input{width:22px;height:22px}
+.podium{display:grid;gap:10px}
+.pl{display:flex;align-items:center;gap:14px;background:var(--panel);border-radius:12px;padding:10px 16px;box-shadow:inset 6px 0 0 var(--t)}
+.pl .big{font-size:40px;width:44px}.pl .pn{flex:1;font-size:20px;font-weight:700}.pl .pp{font-size:40px;width:auto}
+.pl.first{box-shadow:inset 0 0 0 3px var(--t),inset 6px 0 0 var(--t)}
+</style>
+<div class="ov" id="setup" role="dialog" aria-modal="true" aria-label="Nuova partita">
+  <div class="box">
+    <svg class="crest" style="width:96px" viewBox="0 0 100 110" aria-hidden="true"><path d="M50 4 L92 16 V56 C92 82 72 98 50 106 C28 98 8 82 8 56 V16Z" fill="#ffc61f" stroke="#15171c" stroke-width="4"/><path d="M50 13 L84 23 V56 C84 77 68 90 50 97 C32 90 16 77 16 56 V23Z" fill="#15171c"/><path d="M75 33 C84 21 88 15 93 8 M72 30 C76 18 74 11 68 5" stroke="#ff8a6a" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M38 74 l-6 8 M44 78 l-4 9 M34 66 l-8 5 M33 57 l-9 2" stroke="#ff8a6a" stroke-width="2.5" stroke-linecap="round"/><path d="M64 36 C42 30 26 46 31 64 C34 77 47 83 57 77" stroke="#ff5a3c" stroke-width="17" fill="none" stroke-linecap="round"/><path d="M60 35 C42 31 28 46 32 63 C35 75 46 80 55 76" stroke="#ff9a7a" stroke-width="10" fill="none" stroke-dasharray="7 4"/><path d="M57 77 L70 70 L66 80 L74 86 L60 84Z" fill="#ff5a3c" stroke="#15171c" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="68" cy="37" rx="11" ry="8.5" transform="rotate(-20 68 37)" fill="#ff5a3c"/><circle cx="71" cy="34" r="3" fill="#fff"/><circle cx="71.6" cy="34" r="1.6" fill="#15171c"/></svg><h2 class="big">BOLDRILLION</h2><p style="font-size:20px;color:var(--ink);font-weight:700">Nuova partita</p>
+    <p>Regole: la squadra di turno sceglie una tessera e risponde. Se sbaglia o finisce il tempo, un'altra squadra può prenotarsi e rispondere con metà del tempo. Se sbaglia anche lei, i punti non vanno a nessuno.</p>
+    <div class="row"><b>Numero di squadre</b><span id="cnt" class="row"></span></div>
+    <div id="names"></div>
+    <div class="row"><b>Tempo per domanda (le domande da 400 hanno 30 s in più)</b><span id="tim" class="row"></span></div>
+    <label class="check"><input type="checkbox" id="dbls" checked> Nascondi 2 tessere "Doppia posta"</label>
+    <div class="row"><button class="pri" id="go">Inizia la sfida</button><button id="cancel">Torna alla partita</button></div>
+  </div>
+</div>
+<div class="ov" id="endov" role="dialog" aria-modal="true" aria-label="Classifica finale">
+  <div class="box"><h2 class="big">Classifica finale</h2><div class="podium" id="podium"></div>
+    <div class="row"><button class="pri" id="again">Nuova partita</button><button id="closeend">Torna al tabellone</button></div></div>
+</div>
+
+<script>
+{
+/* ---------- schemi ---------- */
+const W=(b,vb='0 0 420 240')=>`<svg viewBox="${vb}" role="img" aria-label="Schema della domanda"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>${b}</svg>`;
+const dim=(x1,y1,x2,y2,l,dx=0,dy=24)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="s t" marker-start="url(#ah)" marker-end="url(#ah)"/><text x="${(x1+x2)/2+dx}" y="${(y1+y2)/2+dy}" text-anchor="middle">${l}</text>`;
+const tx=(x,y,t,a='middle',c='')=>`<text x="${x}" y="${y}" text-anchor="${a}" class="${c}">${t}</text>`;
+const blk=(x,y,w=28,h=26)=>`<rect x="${x-w/2}" y="${y-h-2}" width="${w}" height="${h}" rx="3" class="a"/>`;
+const ful=(x,y,s=12)=>`<path d="M${x} ${y+3} l-${s} ${s*2} h${s*2}z" class="a2"/>`;
+const arr=(x,y1,y2,w=3)=>`<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" class="s" style="stroke-width:${w}" marker-end="url(#ah)"/>`;
+const lever=(fx,lx,rx,L,R,dl,dr,pArrow)=>W(`<line x1="25" y1="120" x2="395" y2="120" class="s" style="stroke-width:7"/>${ful(fx,120,22)}
+ ${blk(lx,120,46,42)}${tx(lx,64,L)}
+ ${pArrow?arr(rx,40,112,4)+tx(rx,30,R):blk(rx,120,46,42)+tx(rx,64,R)}
+ <line x1="${fx}" y1="170" x2="${fx}" y2="212" class="s t d"/>${dim(lx,200,fx,200,dl)}${dim(fx,200,rx,200,dr)}`,'0 0 420 236');
+const mini=(ox,k,letter)=>{const y=100;let b=`<line x1="${ox+5}" y1="${y}" x2="${ox+125}" y2="${y}" class="s" style="stroke-width:5"/>`;
+ if(k===2)b+=ful(ox+12,y)+blk(ox+65,y)+tx(ox+65,62,'R')+arr(ox+118,97,48)+tx(ox+118,38,'P');
+ if(k===1)b+=blk(ox+15,y)+tx(ox+15,62,'R')+ful(ox+65,y)+arr(ox+115,46,96)+tx(ox+115,38,'P');
+ if(k===3)b+=ful(ox+12,y)+arr(ox+62,97,48)+tx(ox+62,38,'P')+blk(ox+115,y)+tx(ox+115,62,'R');
+ return b+tx(ox+65,172,letter,'middle','L')};
+const axes=(ox,letter,curve)=>`<line x1="${ox+15}" y1="150" x2="${ox+15}" y2="22" class="s t" marker-end="url(#ah)"/><line x1="${ox+15}" y1="150" x2="${ox+128}" y2="150" class="s t" marker-end="url(#ah)"/>${tx(ox+4,30,'s')}${tx(ox+122,172,'t')}${curve}${tx(ox+70,196,letter,'middle','L')}`;
+const FG={
+ box:W(`<line x1="10" y1="160" x2="410" y2="160" class="s"/><rect x="40" y="90" width="80" height="70" rx="6" class="a"/><rect x="270" y="90" width="80" height="70" rx="6" class="s d"/><line x1="124" y1="125" x2="214" y2="125" class="s" style="stroke-width:5" marker-end="url(#ah)"/>${tx(168,110,'F = 50 N')}${dim(80,192,310,192,'s = 4 m')}`,'0 0 420 230'),
+ lev3:W(mini(10,2,'A')+mini(145,1,'B')+mini(280,3,'C')+tx(210,206,'il triangolo è il fulcro'),'0 0 420 214'),
+ lev200:lever(125,50,380,'R = 300 N','P = ?','br = 0,5 m','bp = 1,5 m',true),
+ seesaw:lever(210,90,360,'Luca 400 N','Marta 300 N','1,5 m','? m',false),
+ lev400:lever(100,45,380,'R = 600 N','P = ?','40 cm','2 m',true),
+ bike:W(`<line x1="20" y1="150" x2="400" y2="150" class="s"/><circle cx="60" cy="130" r="18" class="s"/><circle cx="112" cy="130" r="18" class="s"/><path d="M60 130 L84 100 L112 130 M84 100 L80 84 M74 84 h14" class="s"/><line x1="140" y1="104" x2="250" y2="104" class="s" style="stroke-width:4" marker-end="url(#ah)"/>${tx(195,90,'v = 6 m/s')}${dim(60,186,380,186,'t = 50 s')}`,'0 0 420 224'),
+ graphs:W(axes(10,'A',`<line x1="25" y1="150" x2="120" y2="42" class="g"/>`)+axes(145,'B',`<path d="M160 150 Q235 148 255 40" class="g"/>`)+axes(280,'C',`<line x1="295" y1="96" x2="400" y2="96" class="g"/>`),'0 0 420 206'),
+ cities:W(`<line x1="50" y1="120" x2="370" y2="120" class="s d"/><circle cx="50" cy="120" r="13" class="a"/><circle cx="370" cy="120" r="13" class="a"/>${tx(50,156,'A','middle','L')}${tx(370,156,'B','middle','L')}<rect x="78" y="96" width="34" height="18" rx="4" class="a2"/><line x1="118" y1="105" x2="170" y2="105" class="s" marker-end="url(#ah)"/>${tx(128,82,'60 km/h')}<rect x="308" y="96" width="34" height="18" rx="4" class="a2"/><line x1="302" y1="105" x2="250" y2="105" class="s" marker-end="url(#ah)"/>${tx(292,82,'80 km/h')}${dim(50,190,370,190,'210 km')}`,'0 0 420 226'),
+ shelf:W(`<line x1="330" y1="16" x2="330" y2="212" class="s"/><line x1="30" y1="212" x2="400" y2="212" class="s"/><line x1="214" y1="100" x2="330" y2="100" class="s" style="stroke-width:7"/><path d="M256 96 L249 66 Q272 50 295 66 L288 96z" class="a"/>${tx(272,40,'m = 2 kg')}<line x1="160" y1="100" x2="214" y2="100" class="s t d"/>${dim(170,100,170,212,'h = 1,5 m',-62,6)}`,'0 0 420 226'),
+ fall:W(`<line x1="40" y1="226" x2="380" y2="226" class="s"/><line x1="170" y1="58" x2="170" y2="190" class="s t d"/><circle cx="170" cy="40" r="17" class="a"/><circle cx="170" cy="124" r="17" class="s d"/><circle cx="170" cy="207" r="17" class="a2"/>${tx(200,46,'punto più alto','start')}${tx(200,213,'punto più basso','start')}${arr(110,50,190)}`,'0 0 420 236'),
+ height:W(`<line x1="30" y1="212" x2="400" y2="212" class="s"/><rect x="190" y="38" width="60" height="44" rx="5" class="a"/>${tx(266,58,'Ep = 392 J','start')}${tx(266,82,'m = ?','start')}<line x1="220" y1="84" x2="220" y2="210" class="s t d"/>${dim(150,82,150,212,'h = 4 m',-48,6)}`,'0 0 420 226'),
+ orbit:W(`<ellipse cx="210" cy="120" rx="170" ry="95" class="s"/><circle cx="69" cy="120" r="16" style="fill:#ffc61f;stroke:currentColor;stroke-width:2"/>${tx(80,158,'Sole')}<circle cx="40" cy="120" r="8" class="a2"/><circle cx="380" cy="120" r="8" class="a2"/><circle cx="210" cy="25" r="8" class="a2"/><circle cx="210" cy="215" r="8" class="a2"/>${tx(28,130,'A','end','L')}${tx(394,130,'B','start','L')}${tx(226,18,'C','start','L')}${tx(226,240,'D','start','L')}`,'0 0 430 244'),
+ cube:W(`<rect x="110" y="90" width="100" height="100" class="a"/><path d="M110 90 L160 50 H260 L210 90z" class="a2"/><path d="M210 90 L260 50 V150 L210 190z" class="a2"/><path d="M110 190 L160 150 V50 M160 150 H260" class="s t d"/>${tx(160,218,'l = 5 cm')}`,'0 0 420 230'),
+ para:W(`<rect x="80" y="110" width="160" height="60" class="a"/><path d="M80 110 L140 62 H300 L240 110z" class="a2"/><path d="M240 110 L300 62 V122 L240 170z" class="a2"/><path d="M80 170 L140 122 V62 M140 122 H300" class="s t d"/>${tx(160,198,'8 cm')}${tx(70,146,'3 cm','end')}${tx(282,164,'5 cm','start')}`,'0 0 420 214'),
+ cyl:W(`<path d="M130 60 V190 A70 20 0 0 0 270 190 V60 A70 20 0 0 1 130 60z" class="a"/><path d="M130 190 A70 20 0 0 1 270 190" class="s t d"/><ellipse cx="200" cy="60" rx="70" ry="20" class="a2"/><line x1="200" y1="60" x2="270" y2="60" class="s t"/><circle cx="200" cy="60" r="3" fill="currentColor"/>${tx(235,30,'r = 3 cm')}${dim(312,60,312,190,'h = 10 cm',52,6)}`,'0 0 420 226'),
+
+ wall:W(`<line x1="20" y1="212" x2="400" y2="212" class="s"/><rect x="300" y="20" width="44" height="192" class="a2"/><path d="M300 60 h44 M300 100 h44 M300 140 h44 M300 180 h44 M322 20 v40 M311 60 v40 M333 100 v40 M311 140 v40 M322 180 v32" class="s t"/><circle cx="246" cy="66" r="15" class="a"/><path d="M240 82 L200 150 M236 96 L298 92 M228 110 L298 118 M200 150 L178 210 M200 150 L230 208" class="s" style="stroke-width:5"/>${tx(250,30,'F = 300 N')}<circle cx="90" cy="80" r="34" class="s"/><path d="M90 80 V56 M90 80 L108 90" class="s"/>${tx(90,140,'10 minuti')}`,'0 0 420 226'),
+ speed:W(`<line x1="20" y1="90" x2="400" y2="90" class="s t d"/><line x1="20" y1="190" x2="400" y2="190" class="s t d"/><circle cx="90" cy="68" r="20" class="a"/><line x1="116" y1="68" x2="160" y2="68" class="s" marker-end="url(#ah)"/>${tx(230,74,'v = 2 m/s','start')}<path d="M40 60 h20 M34 72 h24" class="s t"/><circle cx="90" cy="168" r="20" class="a"/><line x1="116" y1="168" x2="300" y2="168" class="s" style="stroke-width:4" marker-end="url(#ah)"/>${tx(310,174,'v = 10 m/s','start')}<path d="M24 156 h40 M14 168 h48 M24 180 h40" class="s t"/>${tx(90,30,'m = 1 kg')}${tx(90,130,'m = 1 kg')}`,'0 0 420 214'),
+ flowers:W(`${[[90,'#8b5cf6','AA'],[330,'#ffffff','aa']].map(([x,c,g])=>`<line x1="${x}" y1="80" x2="${x}" y2="150" class="s" style="stroke:#22b872"/>${[0,72,144,216,288].map(a=>`<circle cx="${x+22*Math.cos(a*Math.PI/180-1.57)}" cy="${60+22*Math.sin(a*Math.PI/180-1.57)}" r="15" style="fill:${c};stroke:currentColor;stroke-width:2"/>`).join('')}<circle cx="${x}" cy="60" r="9" style="fill:#ffc61f;stroke:currentColor;stroke-width:2"/>${tx(x,180,g,'middle','L')}`).join('')}${tx(210,72,'×','middle','L')}<line x1="210" y1="110" x2="210" y2="196" class="s" marker-end="url(#ah)"/>${tx(232,206,'figli = ?','start')}`,'0 0 420 220'),
+ seeds:W(`<circle cx="100" cy="60" r="30" style="fill:#ffd23f;stroke:currentColor;stroke-width:2.5"/>${tx(100,126,'G ?','middle','L')}${tx(210,70,'×','middle','L')}<circle cx="320" cy="60" r="30" style="fill:#7ccf5a;stroke:currentColor;stroke-width:2.5"/>${tx(320,126,'gg','middle','L')}<line x1="210" y1="104" x2="210" y2="146" class="s" marker-end="url(#ah)"/>${[0,1,2,3].map(i=>`<circle cx="${120+i*60}" cy="178" r="20" style="fill:${i%2?'#7ccf5a':'#ffd23f'};stroke:currentColor;stroke-width:2"/>`).join('')}${tx(210,226,'figli: metà gialli e metà verdi')}`,'0 0 420 236'),
+ marte:W(`<ellipse cx="210" cy="120" rx="80" ry="76" class="s t d"/><ellipse cx="210" cy="120" rx="150" ry="104" class="s t d"/><circle cx="210" cy="120" r="20" style="fill:#ffc61f;stroke:currentColor;stroke-width:2"/>${tx(210,160,'Sole')}<circle cx="290" cy="120" r="10" style="fill:#3d8bff;stroke:currentColor;stroke-width:2"/>${tx(286,100,'Terra','end')}<circle cx="70" cy="80" r="9" style="fill:#e0573a;stroke:currentColor;stroke-width:2"/>${tx(70,62,'Marte')}`,'0 0 420 240'),
+ orbit4:W(`<circle cx="120" cy="120" r="30" class="s t d"/><circle cx="120" cy="120" r="100" class="s t d"/><line x1="120" y1="120" x2="150" y2="120" class="s t"/><line x1="120" y1="120" x2="191" y2="191" class="s t"/><circle cx="120" cy="120" r="12" style="fill:#ffc61f;stroke:currentColor;stroke-width:2"/><circle cx="150" cy="120" r="6" style="fill:#3d8bff;stroke:currentColor;stroke-width:2"/><circle cx="191" cy="191" r="9" class="a"/>${tx(162,126,'a','start')}${tx(176,160,'4 a','end')}${tx(250,80,'Terra: T = 1 anno','start')}${tx(250,110,'Pianeta: T = ?','start')}${tx(250,140,'T² : a³ costante','start')}`,'0 0 430 240'),
+ ninfea:W(`<defs><clipPath id="hp"><rect x="240" y="0" width="85" height="240"/></clipPath></defs><ellipse cx="110" cy="110" rx="85" ry="60" style="fill:#2f80c0;stroke:currentColor;stroke-width:2.5"/><ellipse cx="110" cy="110" rx="85" ry="60" style="fill:#3fae62;stroke:currentColor;stroke-width:2.5"/>${tx(110,200,'giorno 30')}${tx(110,224,'tutto coperto')}<ellipse cx="325" cy="110" rx="85" ry="60" style="fill:#2f80c0;stroke:currentColor;stroke-width:2.5"/><ellipse cx="325" cy="110" rx="85" ry="60" clip-path="url(#hp)" style="fill:#3fae62"/><ellipse cx="325" cy="110" rx="85" ry="60" class="s t"/>${tx(325,200,'giorno ?')}${tx(325,224,'metà coperto')}`,'0 0 430 236'),
+ corsa:W(`<line x1="20" y1="150" x2="410" y2="150" class="s"/><line x1="380" y1="40" x2="380" y2="150" class="s d"/>${tx(380,32,'arrivo')}${[[320,'1°','#c3c9d2'],[220,'2°','#c3c9d2']].map(([x,l,c])=>`<circle cx="${x}" cy="118" r="27" style="fill:${c};stroke:currentColor;stroke-width:2.5"/>${tx(x,126,l,'middle','L')}`).join('')}<circle cx="140" cy="118" r="27" class="a"/><text x="140" y="126" text-anchor="middle" style="font:800 22px 'Barlow Condensed',sans-serif">TU</text><path d="M150 88 Q195 52 238 86" class="s" marker-end="url(#ah)"/>${tx(190,190,'tu superi il 2°')}`,'0 0 430 206'),
+ pyr:W(`<path d="M90 190 H250 L205 30z" class="a"/><path d="M250 190 L320 140 L205 30z" class="a2"/><path d="M90 190 L160 140 H320 M160 140 L205 30" class="s t d"/><line x1="205" y1="30" x2="205" y2="165" class="s t d"/><circle cx="205" cy="165" r="3" fill="currentColor"/>${tx(170,216,'l = 12 cm')}${tx(140,100,'h = 8 cm','end')}`,'0 0 420 226')
+};
+/* ---------- domande: mc = risposta multipla (la prima è quella giusta), num = tastierino, pun = quadrato di Punnett ---------- */
+const CATS=[
+{t:'Energia e lavoro',c:'#ff8a4c',q:[
+{k:'mc',h:'Lavoro: <b>L = F · s</b>',q:'Qual è l’unità di misura del lavoro nel Sistema Internazionale?',o:['Joule (J)','Watt (W)','Newton (N)','Chilogrammo (kg)'],s:'Il <b>joule</b>: 1 J è il lavoro di una forza di 1 N che sposta il suo punto di applicazione di 1 m.'},
+{k:'num',h:'Lavoro: <b>L = F · s</b> &nbsp;(L in J, F in N, s in m)',q:'Una forza di 50 N sposta la cassa di 4 m nella sua stessa direzione. Quanto lavoro compie?',a:200,u:'J',f:'box',s:'L = F · s = 50 N · 4 m = <b>200 J</b>'},
+{k:'mc',f:'wall',h:'Lavoro: <b>L = F · s</b> &nbsp;(L in J, F in N, s in m)',q:'Spingi con una forza di 300 N contro un muro per 10 minuti, ma il muro non si sposta. Quanto lavoro compi?',o:['0 J','300 J','3000 J','180 000 J'],s:'<b>0 J</b>: senza spostamento non c’è lavoro. L = 300 N · 0 m = 0 J, anche se ti stanchi.'},
+{k:'num',h:'Lavoro: <b>L = F · s</b> &nbsp;(L in J, F in N, s in m)',q:'Per spostare un carrello di 15 m si compie un lavoro di 1200 J, con la forza parallela allo spostamento. Quanto vale la forza?',a:80,u:'N',s:'F = L : s = 1200 J : 15 m = <b>80 N</b>'}]},
+{t:'Leve di 1° genere',c:'#ffc61f',q:[
+{k:'mc',q:'Quale di questi schemi rappresenta una leva di primo genere?',o:['Lo schema B','Lo schema A','Lo schema C','Nessuno dei tre'],f:'lev3',s:'<b>B</b>: nella leva di primo genere il fulcro sta tra la potenza e la resistenza (altalena, forbici, pinze). A è di secondo genere, C di terzo.'},
+{k:'num',q:'Leva di primo genere: quanto vale la potenza necessaria per l’equilibrio?',a:100,u:'N',f:'lev200',s:'P · bp = R · br → P = 300 · 0,5 : 1,5 = <b>100 N</b>'},
+{k:'num',q:'Altalena a bilico in equilibrio: a quanti metri dal fulcro deve sedersi Marta?',a:2,u:'m',f:'seesaw',s:'400 · 1,5 = 300 · x → x = 600 : 300 = <b>2 m</b>'},
+{k:'num',q:'Leva di primo genere: quanta potenza serve per sollevare la resistenza? Attenzione alle unità di misura!',a:120,u:'N',f:'lev400',s:'br = 40 cm = 0,4 m. P = 600 · 0,4 : 2 = <b>120 N</b>. La leva è vantaggiosa perché bp > br.'}]},
+{t:'Moto rettilineo uniforme',c:'#38b9ff',q:[
+{k:'mc',q:'Nel moto rettilineo uniforme…',o:['la velocità è costante e la traiettoria è una retta','la velocità aumenta in modo costante','la traiettoria è una curva','il corpo è sempre fermo'],s:'Traiettoria <b>rettilinea</b> e velocità <b>costante</b>: spazi uguali in tempi uguali.'},
+{k:'num',q:'Il ciclista viaggia a velocità costante. Quanta strada percorre?',a:300,u:'m',f:'bike',s:'s = v · t = 6 m/s · 50 s = <b>300 m</b>'},
+{k:'mc',q:'Quale grafico spazio-tempo rappresenta un corpo in moto rettilineo uniforme?',o:['Il grafico A','Il grafico B','Il grafico C','Tutti e tre'],f:'graphs',s:'<b>A</b>: una retta inclinata, perché lo spazio cresce in proporzione al tempo. B è un moto accelerato, C un corpo fermo.'},
+{k:'num',q:'Le due auto partono nello stesso istante, una verso l’altra. Dopo quante ore si incontrano?',a:1.5,u:'h',f:'cities',s:'Ogni ora si avvicinano di 60 + 80 = 140 km. t = 210 : 140 = <b>1,5 h</b> (1 ora e 30 minuti).'}]},
+{t:'Energia potenziale e cinetica',c:'#ff5876',q:[
+{k:'mc',f:'speed',q:'Da quali grandezze dipende l’energia cinetica di un corpo?',o:['Massa e velocità','Massa e altezza','Solo dall’altezza','Forza e spostamento'],s:'L’energia cinetica è l’energia del <b>movimento</b>: dipende da <b>massa</b> e <b>velocità</b>.'},
+{k:'num',h:'Energia potenziale: <b>Ep = m · g · h</b> &nbsp;(Ep in J, m in kg, g = 9,8 m/s², h in m)',q:'Quanta energia potenziale possiede il vaso sulla mensola? (g = 9,8 m/s²)',a:29.4,u:'J',tol:.01,f:'shelf',s:'Ep = m · g · h = 2 · 9,8 · 1,5 = <b>29,4 J</b>'},
+{k:'mc',h:'Energia potenziale: <b>Ep = m · g · h</b> &nbsp;(Ep in J, m in kg, g = 9,8 m/s², h in m)<br>Energia cinetica: è l’energia del movimento',q:'La palla cade senza attriti. Appena prima di toccare terra, nel punto più basso…',o:['l’energia potenziale è minima e la cinetica è massima','l’energia potenziale è massima e la cinetica è nulla','sono nulle entrambe','sono massime entrambe'],f:'fall',s:'Cadendo, la <b>potenziale si trasforma in cinetica</b>: in basso Ep è minima ed Ec massima, mentre la loro somma resta costante.'},
+{k:'num',h:'Energia potenziale: <b>Ep = m · g · h</b> &nbsp;(Ep in J, m in kg, g = 9,8 m/s², h in m)',q:'L’oggetto ha un’energia potenziale di 392 J. Qual è la sua massa? (g = 9,8 m/s²)',a:10,u:'kg',f:'height',s:'m = Ep : (g · h) = 392 : (9,8 · 4) = 392 : 39,2 = <b>10 kg</b>'}]},
+{t:'Mendel e Punnett',c:'#52c98f',q:[
+{k:'mc',q:'Quale di questi genotipi è eterozigote?',o:['Aa','AA','aa','AA e aa'],s:'<b>Aa</b>: due alleli diversi. AA e aa sono omozigoti.'},
+{k:'mc',f:'flowers',q:'Incroci una pianta di pisello AA (fiori viola) con una aa (fiori bianchi). Come saranno i figli?',o:['Tutti Aa, a fiori viola','Tutti AA, a fiori viola','1 AA : 2 Aa : 1 aa','Metà viola e metà bianchi'],s:'Tutti <b>Aa</b> e tutti <b>viola</b>: è la prima legge di Mendel (dominanza, uniformità degli ibridi).'},
+{k:'pun',q:'Incrocio Aa × Aa. Completa il quadrato di Punnett: tocca ogni casella per cambiare genotipo.',s:'1 AA : 2 Aa : 1 aa, quindi <b>3 dominanti : 1 recessivo</b> (75% e 25%). È la seconda legge di Mendel (segregazione).'},
+{k:'mc',f:'seeds',q:'Una pianta a semi gialli (G dominante) è incrociata con una a semi verdi (gg). Metà dei figli ha semi verdi. Qual è il genotipo della pianta gialla?',o:['Gg','GG','gg','Non si può sapere'],s:'<b>Gg</b>: Gg × gg dà 2 Gg : 2 gg, metà gialli e metà verdi. Con GG i figli sarebbero tutti gialli.'}]},
+{t:'Leggi di Keplero',c:'#9286ff',q:[
+{k:'mc',q:'Secondo la prima legge di Keplero, l’orbita di un pianeta è…',o:['un’ellisse con il Sole in uno dei fuochi','un cerchio con il Sole al centro','un’ellisse con il Sole al centro','una spirale che si allarga'],s:'Un’<b>ellisse</b> con il Sole in <b>uno dei due fuochi</b>.'},
+{k:'mc',q:'In quale punto dell’orbita il pianeta viaggia più veloce?',o:['A','B','C','D'],f:'orbit',s:'In <b>A</b>, il perielio. Per la seconda legge la congiungente pianeta–Sole spazza <b>aree uguali in tempi uguali</b>: vicino al Sole il pianeta deve correre di più.'},
+{k:'mc',f:'marte',q:'Marte è più lontano dal Sole della Terra. Come sarà il suo anno rispetto al nostro?',o:['Più lungo','Più corto','Uguale','Dipende dalla massa di Marte'],s:'<b>Più lungo</b>, circa 687 giorni. Per la <b>terza legge</b>, più un pianeta è lontano dal Sole, più lungo è il periodo di rivoluzione.'},
+{k:'num',f:'orbit4',q:'Terza legge: T² : a³ è costante. Un pianeta ha il semiasse maggiore 4 volte quello della Terra. Quanti anni terrestri dura il suo anno?',a:8,u:'anni',s:'a³ = 4³ = 64, quindi T² = 64 e T = <b>8 anni</b>.'}]},
+{t:'Monomi e polinomi',c:'#3fd3c9',q:[
+{k:'mc',q:'Calcola: 3a²b + 5a²b − 2a²b',o:['6a²b','10a²b','6a⁶b³','6a²b³'],s:'Monomi simili: (3 + 5 − 2)a²b = <b>6a²b</b>'},
+{k:'mc',q:'Calcola: (−2x³y) · (5xy²)',o:['−10x⁴y³','−10x³y²','10x⁴y³','3x⁴y³'],s:'−2 · 5 = −10; gli esponenti si sommano: <b>−10x⁴y³</b>'},
+{k:'mc',q:'Calcola: (12a⁵b³) : (−4a²b)',o:['−3a³b²','3a³b²','−3a⁷b⁴','−8a³b²'],s:'12 : (−4) = −3; gli esponenti si sottraggono: <b>−3a³b²</b>'},
+{k:'mc',q:'Calcola: −2a²b · (3a − ab + 4b²)',o:['−6a³b + 2a³b² − 8a²b³','−6a³b − 2a³b² − 8a²b³','6a³b + 2a³b² + 8a²b³','−6a²b + 2a³b − 8a²b²'],s:'Proprietà distributiva, attenzione ai segni: <b>−6a³b + 2a³b² − 8a²b³</b>'}]},
+{t:'Superfici dei solidi',c:'#f4a3d3',q:[
+{k:'num',q:'Calcola la superficie totale del cubo.',a:150,u:'cm²',f:'cube',s:'St = 6 · l² = 6 · 25 = <b>150 cm²</b>'},
+{k:'num',q:'Calcola la superficie totale del parallelepipedo rettangolo.',a:158,u:'cm²',f:'para',s:'Sl = 2p · h = 26 · 3 = 78 cm²; Sb = 8 · 5 = 40 cm². St = 78 + 2 · 40 = <b>158 cm²</b>'},
+{k:'num',q:'Calcola l’area totale del cilindro in funzione di π: scrivi il numero che moltiplica π.',a:78,u:'π cm²',f:'cyl',s:'Sl = 2πr · h = 60π; Sb = πr² = 9π. St = 60π + 2 · 9π = <b>78π cm²</b>'},
+{k:'num',q:'Piramide quadrangolare regolare: calcola la superficie totale.',a:384,u:'cm²',f:'pyr',s:'Apotema = √(8² + 6²) = 10 cm. Sl = 48 · 10 : 2 = 240 cm²; Sb = 144 cm². St = <b>384 cm²</b>'}]},
+{t:'Videogiochi e cultura generale',c:'#ffd84d',q:[
+{k:'mc',q:'Quale azienda ha creato Super Mario?',o:['Nintendo','Sony','Sega','Microsoft'],s:'<b>Nintendo</b>: Mario è nato nel 1981 in Donkey Kong, creato da Shigeru Miyamoto.'},
+{k:'mc',q:'In Minecraft, con quale blocco si costruisce la cornice del portale per il Nether?',o:['Ossidiana','Diamante','Pietra rossa','Netherite'],s:'Con l’<b>ossidiana</b>: una cornice di almeno 4 × 5 blocchi, accesa con acciarino e pietra focaia.'},
+{k:'mc',q:'Qual è la capitale dell’Australia?',o:['Canberra','Sydney','Melbourne','Perth'],s:'<b>Canberra</b>. Sydney è la città più grande, ma non è la capitale.'},
+{k:'mc',q:'Fortnite, Capitolo 1, Stagione 4: quale località della mappa fu distrutta dalla caduta del meteorite, lasciando al suo posto un enorme cratere?',o:['Dusty Depot','Tilted Towers','Pleasant Park','Retail Row'],s:'<b>Dusty Depot</b>: il meteorite la cancellò e al suo posto nacque il cratere di <b>Dusty Divot</b>.'}]},
+{t:'Indovinelli di logica',c:'#c3f25c',q:[
+{k:'mc',q:'Il papà di Marco ha tre figli: Qui, Quo e…?',o:['Marco','Qua','Paperino','Non si può sapere'],s:'<b>Marco</b>! Il terzo figlio è proprio lui.'},
+{k:'num',f:'corsa',q:'Durante una gara di corsa superi chi è secondo. In che posizione ti trovi adesso?',a:2,u:'°',s:'Sei <b>secondo</b>: hai preso il suo posto, non quello del primo.'},
+{k:'num',q:'Un mattone pesa 1 kg più mezzo mattone. Quanto pesa un mattone intero?',a:2,u:'kg',s:'Se mezzo mattone vale 1 kg, il mattone intero pesa <b>2 kg</b> (1 kg + 1 kg).'},
+{k:'num',f:'ninfea',q:'Una ninfea raddoppia la sua superficie ogni giorno e copre tutto lo stagno in 30 giorni. Dopo quanti giorni ne copriva metà?',a:29,u:'giorni',s:'Dopo <b>29 giorni</b>: il giorno dopo raddoppia e copre tutto lo stagno.'}]}
+];
+const PUN=['AA','Aa','Aa','aa'],PC=['AA','Aa','aa'];
+const TC=['#ff5a3c','#3d8bff','#ffc61f','#22b872','#b56dff','#ff5aa8'];
+const DEF=['Squadra Rossa','Squadra Blu','Squadra Gialla','Squadra Verde','Squadra Viola','Squadra Rosa'];
+const VALS=[100,200,300,400],KEY='sfida-terza-v2';
+const $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const fmt=n=>String(n).replace('.',',');
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let S=null,cur=null,tm=null,left=0,tot=0,ac=null;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+
+function renderBoard(){
+  $('#board').innerHTML=CATS.map((c,ci)=>`<div class="col"><div class="cat" style="--c:${c.c}">${c.t}</div>${VALS.map((v,ri)=>{
+    const id=ci+'-'+ri,u=S.used[id];
+    if(!u)return `<button class="tile" data-id="${id}" style="--c:${c.c}" aria-label="${c.t}, ${v} punti">${v}</button>`;
+    const t=S.teams[u.t];
+    return `<button class="tile used" disabled><span class="dot" style="background:${t?t.c:'var(--line)'}"></span>${t?esc(t.n):'nessuno'}</button>`;
+  }).join('')}</div>`).join('');
+}
+function renderTeams(){
+  $('#teams').innerHTML=S.teams.map((t,i)=>`<div class="team${i===S.turn?' on':''}" style="--t:${t.c}">${i===S.turn?'<span class="turn">sceglie</span>':''}
+    <div class="tn">${esc(t.n)}</div><div class="ts">${t.s}</div>
+    <div class="adj"><button data-adj="${i}" data-d="-50">−50</button><button data-adj="${i}" data-d="50">+50</button></div></div>`).join('');
+}
+function render(){renderBoard();renderTeams();save()}
+
+/* ---------- timer ---------- */
+function drawT(){$('#tnum').textContent=left;$('#timer').style.setProperty('--p',(tot?left/tot*100:0)+'%')}
+function stopT(){clearInterval(tm);tm=null;$('#tbtn').textContent=left>0?'Avvia':'Scaduto'}
+function startT(){if(tm||left<=0)return;tm=setInterval(()=>{left--;drawT();if(left<=0){stopT();$('#timer').classList.add('out');beep();if(cur&&(cur.ph==='main'||cur.ph==='steal'))wrong(true)}},1000);$('#tbtn').textContent='Pausa'}
+function setT(sec){stopT();tot=left=sec;$('#timer').classList.remove('out');drawT();if(sec)startT()}
+function beep(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();[0,.28,.56].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain(),t0=ac.currentTime+d;o.frequency.value=d>.5?520:880;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.25,t0);g.gain.exponentialRampToValueAtTime(.001,t0+.22);o.start(t0);o.stop(t0+.24)})}catch(e){}}
+
+/* ---------- domanda ---------- */
+function openQ(id){
+  const[ci,ri]=id.split('-').map(Number),c=CATS[ci],q=c.q[ri],dbl=S.doubles.includes(id),pts=VALS[ri]*(dbl?2:1);
+  cur={id,ri,q,pts,first:S.turn,team:S.turn,ph:'main',sel:null,val:'',x:[],pun:['','','',''],win:-1,
+       opts:q.k==='mc'?shuffle(q.o.map((t,i)=>({t,ok:i===0}))):null,base:S.time?S.time+(ri===3?30:0):0};
+  $('#qov').style.setProperty('--c',c.c);
+  $('#qchip').textContent=c.t+' · '+pts;
+  $('#qdbl').hidden=!dbl;
+  $('#qtext').textContent=q.q;$('#hint').innerHTML=q.h||'';$('#hint').hidden=!q.h;
+  $('#fig').innerHTML=q.f?FG[q.f]:'';$('#qg').classList.toggle('nofig',!q.f);$('#fig').hidden=!q.f;
+  $('#qsol').innerHTML=q.s;
+  $('#tw').classList.toggle('off',!S.time);
+  fb('','');renderQ();
+  $('#qov').classList.add('show');$('#qov').scrollTop=0;
+  setT(cur.base);
+}
+function fb(cls,t){const e=$('#fb');e.className='fb '+cls;e.textContent=t}
+function ansHTML(act){
+  const q=cur.q,done=cur.ph==='done';
+  if(q.k==='mc')return `<div class="mc">${cur.opts.map((o,i)=>{
+    const cls=done&&o.ok?'r':cur.x.includes(i)?'x':(!done&&cur.sel===i?'sel':'');
+    return `<button class="o ${cls}" data-mc="${i}" ${!act||cur.x.includes(i)?'disabled':''}><span class="k">${'ABCD'[i]}</span><span>${o.t}</span></button>`}).join('')}</div>`;
+  if(q.k==='num'){const keys=['7','8','9','⌫','4','5','6','C','1','2','3','−','0',','];
+    return `<div class="num"><div class="disp${done?' r':''}"><span>${done?fmt(q.a):(esc(cur.val)||'&nbsp;')}</span><span class="u">${q.u}</span></div>
+    ${act?`<div class="pad">${keys.map(k=>`<button data-key="${k}" class="${k==='0'?'z':''}" aria-label="${k==='⌫'?'Cancella una cifra':k==='C'?'Cancella tutto':k}">${k}</button>`).join('')}</div>`:''}</div>`}
+  const cell=i=>done?`<button class="r" disabled>${PUN[i]}</button>`:`<button data-pun="${i}" ${act?'':'disabled'} aria-label="Casella ${i+1}">${cur.pun[i]||'?'}</button>`;
+  return `<div class="pun"><div class="h">×</div><div class="h">A</div><div class="h">a</div><div class="h">A</div>${cell(0)}${cell(1)}<div class="h">a</div>${cell(2)}${cell(3)}</div>`;
+}
+function renderQ(){
+  const p=cur.ph,act=p==='main'||p==='steal',t=S.teams[cur.team];
+  $('#who').innerHTML=act?`<span class="wd" style="background:${t.c}"></span>Risponde <b>${esc(t.n)}</b>${p==='steal'?' · tempo dimezzato':''}`
+    :p==='book'?'Prenotazioni aperte':cur.win>=0?`<span class="wd" style="background:${S.teams[cur.win].c}"></span>Punti a <b>${esc(S.teams[cur.win].n)}</b>`:'Punti a nessuno';
+  $('#ans').innerHTML=ansHTML(act);
+  $('#book').hidden=p!=='book';
+  if(p==='book')$('#bookb').innerHTML=S.teams.map((s,i)=>i===cur.first?'':`<button class="tb" style="--t:${s.c}" data-book="${i}">${esc(s.n)}</button>`).join('')+`<button data-book="-1">Nessuno, mostra la soluzione</button>`;
+  $('#conf').hidden=!act;$('#back').hidden=p!=='done';$('#abort').hidden=!(p==='main'&&!cur.tried);
+  $('#qsol').classList.toggle('show',p==='done');
+}
+function confirmA(){
+  const q=cur.q;let ok;
+  if(q.k==='mc'){if(cur.sel===null)return fb('w','Seleziona una risposta');ok=cur.opts[cur.sel].ok}
+  else if(q.k==='num'){const v=parseFloat(cur.val.replace(',','.').replace('−','-'));if(isNaN(v))return fb('w','Scrivi un numero con il tastierino');ok=Math.abs(v-q.a)<=(q.tol||0)+1e-9}
+  else{if(cur.pun.some(x=>!x))return fb('w','Completa tutte e quattro le caselle');ok=cur.pun.every((x,i)=>x===PUN[i])}
+  cur.tried=true;ok?right():wrong(false);
+}
+function right(){
+  stopT();cur.win=cur.team;S.teams[cur.team].s+=cur.pts;cur.ph='done';
+  fb('ok',`Esatto! +${cur.pts} a ${S.teams[cur.team].n}`);renderTeams();renderQ();
+}
+function wrong(timeout){
+  stopT();cur.tried=true;
+  if(cur.q.k==='mc'&&cur.sel!==null&&!timeout)cur.x.push(cur.sel);
+  cur.sel=null;cur.val='';cur.pun=['','','',''];
+  const m=timeout?'Tempo scaduto':'Risposta sbagliata';
+  if(cur.ph==='main'&&S.teams.length>1){cur.ph='book';fb('ko',m+'. Chi vuole provarci?')}
+  else{cur.ph='done';fb('ko',m+'. Punti a nessuno')}
+  renderQ();
+}
+function book(i){
+  if(i<0){cur.ph='done';fb('ko','Nessuno si è prenotato. Punti a nessuno');renderQ();return}
+  cur.team=i;cur.ph='steal';fb('','');renderQ();
+  setT(cur.base?Math.max(10,Math.round(cur.base/2)):0);
+}
+function closeQ(){
+  S.used[cur.id]={t:cur.win};
+  S.hist.push({id:cur.id,t:cur.win,pts:cur.pts,turn:S.turn});
+  S.turn=(S.turn+1)%S.teams.length;
+  $('#qov').classList.remove('show');cur=null;render();
+  if(Object.keys(S.used).length===CATS.length*4)showEnd();
+}
+function key(k){
+  if(k==='⌫')cur.val=cur.val.slice(0,-1);
+  else if(k==='C')cur.val='';
+  else if(k==='−')cur.val=cur.val.startsWith('−')?cur.val.slice(1):'−'+cur.val;
+  else if(k===','){if(!cur.val.includes(','))cur.val+=(cur.val===''||cur.val==='−'?'0':'')+','}
+  else if(cur.val.replace(/[−,]/g,'').length<7)cur.val+=k;
+  fb('','');renderQ();
+}
+function showEnd(){
+  const r=[...S.teams].sort((a,b)=>b.s-a.s),top=r[0].s;
+  $('#podium').innerHTML=r.map((t,i)=>`<div class="pl${t.s===top?' first':''}" style="--t:${t.c}"><span class="big">${i+1}°</span><span class="pn">${esc(t.n)}</span><span class="pp big">${t.s}</span></div>`).join('');
+  $('#endov').classList.add('show');
+}
+
+/* ---------- impostazioni ---------- */
+let nT=4,tSel=60;
+function renderSetup(){
+  const prev=[...document.querySelectorAll('#names input')].map(i=>i.value);
+  $('#cnt').innerHTML=[2,3,4,5,6].map(n=>`<button class="opt" data-n="${n}" aria-pressed="${n===nT}">${n}</button>`).join('');
+  $('#tim').innerHTML=[[30,'30 s'],[45,'45 s'],[60,'60 s'],[90,'90 s'],[120,'2 min'],[0,'Senza timer']].map(([v,l])=>`<button class="opt" data-t="${v}" aria-pressed="${v===tSel}">${l}</button>`).join('');
+  $('#names').innerHTML=Array.from({length:nT},(_,i)=>`<label><span class="dot" style="background:${TC[i]}"></span><input id="nm${i}" value="${esc(prev[i]??(S&&S.teams[i]?S.teams[i].n:DEF[i]))}" aria-label="Nome squadra ${i+1}" maxlength="24"></label>`).join('');
+}
+function openSetup(){if(S){nT=S.teams.length;tSel=S.time}$('#names').innerHTML='';renderSetup();$('#cancel').hidden=!S;$('#setup').classList.add('show')}
+function startGame(){
+  const ids=[];for(let c=0;c<CATS.length;c++)for(let r=1;r<4;r++)ids.push(c+'-'+r);
+  const doubles=[];
+  if($('#dbls').checked)while(doubles.length<2){const x=ids[Math.floor(Math.random()*ids.length)];if(!doubles.some(d=>d.split('-')[0]===x.split('-')[0]))doubles.push(x)}
+  S={teams:Array.from({length:nT},(_,i)=>({n:($('#nm'+i).value.trim()||DEF[i]),c:TC[i],s:0})),used:{},hist:[],turn:0,time:tSel,doubles};
+  $('#setup').classList.remove('show');$('#endov').classList.remove('show');render();
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return;
+  const d=b.dataset;
+  if(d.id)return openQ(d.id);
+  if(d.mc!==undefined){cur.sel=+d.mc;fb('','');return renderQ()}
+  if(d.key)return key(d.key);
+  if(d.pun!==undefined){const i=+d.pun,v=cur.pun[i];cur.pun[i]=PC[(PC.indexOf(v)+1)%3];fb('','');return renderQ()}
+  if(d.book!==undefined)return book(+d.book);
+  if(d.adj!==undefined){S.teams[+d.adj].s+=+d.d;renderTeams();save();return}
+  if(d.n){nT=+d.n;return renderSetup()}
+  if(d.t!==undefined){tSel=+d.t;return renderSetup()}
+  switch(b.id){
+    case 'conf':confirmA();break;
+    case 'back':closeQ();break;
+    case 'abort':stopT();cur=null;$('#qov').classList.remove('show');break;
+    case 'tbtn':tm?stopT():startT();break;
+    case 'undo':{const h=S.hist.pop();if(!h)break;if(h.t>=0)S.teams[h.t].s-=h.pts;delete S.used[h.id];S.turn=h.turn;render();break}
+    case 'fs':{const dd=document;try{dd.fullscreenElement?dd.exitFullscreen():dd.documentElement.requestFullscreen().catch(()=>{})}catch(err){}break}
+    case 'newg':case 'again':openSetup();break;
+    case 'go':startGame();break;
+    case 'cancel':$('#setup').classList.remove('show');break;
+    case 'closeend':$('#endov').classList.remove('show');break;
+  }
+});
+document.addEventListener('keydown',e=>{
+  if(!cur||e.target.tagName==='INPUT')return;
+  const act=cur.ph==='main'||cur.ph==='steal';
+  if(e.key==='Enter'){e.preventDefault();if(act)confirmA();else if(cur.ph==='done')closeQ();return}
+  if(e.key===' '&&S.time){e.preventDefault();tm?stopT():startT();return}
+  if(!act)return;
+  if(cur.q.k==='num'){
+    if(/^[0-9]$/.test(e.key))key(e.key);else if(e.key===','||e.key==='.')key(',');else if(e.key==='-')key('−');else if(e.key==='Backspace')key('⌫');
+  }else if(cur.q.k==='mc'){const i='abcd'.indexOf(e.key.toLowerCase());if(i>=0&&!cur.x.includes(i)){cur.sel=i;renderQ()}}
+});
+
+if(S&&S.teams&&S.used){render();if(Object.keys(S.used).length===CATS.length*4)showEnd()}
+else{S=null;openSetup()}
+}
+</script>
+</body></html>
